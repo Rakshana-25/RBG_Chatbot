@@ -14,7 +14,7 @@ from langchain_core.output_parsers import StrOutputParser
 load_dotenv()
 
 if not os.getenv("GOOGLE_API_KEY"):
-    st.error("⚠️ GOOGLE_API_KEY not found! `.env` file-la API key add pannunga.")
+    st.error("⚠️ GOOGLE_API_KEY not found! `.env` add your API key in the file.")
     st.stop()
 
 st.set_page_config(page_title="RBG.AI Assistant", page_icon="🤖")
@@ -32,7 +32,7 @@ def load_rag_chain():
     ]
 
     if not all_docs:
-        st.error("⚠️ Vector DB empty-a iruku! Mothalla terminal-la `python ingest.py` run pannunga.")
+        st.error("⚠️ Vector DB is empty! Run `python ingest.py` at your terminal first!.")
         st.stop()
 
     vector_retriever = vector_db.as_retriever(search_kwargs={"k": 6})
@@ -106,7 +106,7 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-if user_query := st.chat_input("RBG.AI pathi enna therinjukanum?"):
+if user_query := st.chat_input("What do you want to know about RBG.AI?"):
     st.session_state.messages.append({"role": "user", "content": user_query})
     with st.chat_message("user"):
         st.markdown(user_query)
