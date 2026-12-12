@@ -1,0 +1,99 @@
+[
+  {
+    "job_id": "RBG-AI-01",
+    "title": "AI Practitioner",
+    "department": "Applied AI",
+    "experience": "0-2 Years",
+    "required_skills": [
+      "Python",
+      "Machine Learning",
+      "Deep Learning",
+      "NLP",
+      "Computer Vision",
+      "PyTorch or TensorFlow",
+      "Git"
+    ],
+    "description": "Build, fine-tune, and deploy practical end-to-end AI solutions across Natural Language Processing, Computer Vision, and Speech Analytics for enterprise workflows."
+  },
+  {
+    "job_id": "RBG-NLP-02",
+    "title": "NLP & Document AI Engineer",
+    "department": "Language & Knowledge Systems",
+    "experience": "1-3 Years",
+    "required_skills": [
+      "Python",
+      "NLP",
+      "Transformers",
+      "LLMs",
+      "RAG",
+      "OCR",
+      "Information Extraction",
+      "LangChain"
+    ],
+    "description": "Design structured document parsing, deed extraction, form understanding, and retrieval-augmented generation (RAG) pipelines using modern transformer architectures."
+  },
+  {
+    "job_id": "RBG-CV-03",
+    "title": "Computer Vision Engineer",
+    "department": "Image & Video Intelligence",
+    "experience": "1-3 Years",
+    "required_skills": [
+      "Python",
+      "Computer Vision",
+      "OpenCV",
+      "PyTorch",
+      "Object Detection",
+      "OCR",
+      "Image Segmentation"
+    ],
+    "description": "Develop high-accuracy visual inspection, captcha/document recognition, and video analytics models optimized for real-time production inference."
+  },
+  {
+    "job_id": "RBG-MLOPS-04",
+    "title": "MLOps & Platform Engineer",
+    "department": "MLloOps Engineering",
+    "experience": "2-4 Years",
+    "required_skills": [
+      "Python",
+      "Docker",
+      "Kubernetes",
+      "CI/CD",
+      "REST APIs",
+      "FastAPI",
+      "Model Monitoring",
+      "Linux"
+    ],
+    "description": "Architect scalable machine learning pipelines, automated retraining workflows, model versioning, and low-latency serving infrastructure on RBG's MLloOps stack."
+  },
+  {
+    "job_id": "RBG-SPEECH-05",
+    "title": "Speech & Audio AI Engineer",
+    "department": "Dhvani & KnowVoice",
+    "experience": "1-3 Years",
+    "required_skills": [
+      "Python",
+      "Automatic Speech Recognition (ASR)",
+      "Whisper or Wav2Vec",
+      "Audio Signal Processing",
+      "PyTorch",
+      "Multilingual NLP"
+    ],
+    "description": "Build multilingual speech-to-text, speaker diarization, and voice intelligence systems powering DhvaniCore and KnowVoice enterprise applications."
+  },
+  {
+    "job_id": "RBG-FS-06",
+    "title": "Full-Stack AI Application Developer",
+    "department": "Product Engineering",
+    "experience": "1-3 Years",
+    "required_skills": [
+      "Python",
+      "React or Streamlit",
+      "FastAPI",
+      "REST APIs",
+      "Vector Databases",
+      "JavaScript",
+      "SQL"
+    ],
+    "description": "Build responsive web interfaces and backend API integrations that connect RBG.AI's machine learning models with intuitive enterprise user experiences."
+  }
+]

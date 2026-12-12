@@ -2,8 +2,10 @@
 venv/
 .venv/
 
-# Secret API keys
+# Secret API keys & Google OAuth tokens
 .env
+credentials.json
+token.json
 
 # Python cache files
 __pycache__/

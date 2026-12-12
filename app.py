@@ -13,6 +13,9 @@ from langchain_core.runnables import RunnableParallel, RunnablePassthrough
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
 
+from ats_engine import evaluate_resume_ats, extract_text_from_pdf, load_jobs
+from scheduler import schedule_and_notify_candidate, send_rejection_feedback_email
+
 load_dotenv()
 
 if not os.getenv("GOOGLE_API_KEY"):
@@ -29,15 +32,37 @@ STOP_WORDS = {
     "picture", "qualification", "qualifications", "role", "bio",
 }
 
-st.set_page_config(page_title="RBG.AI Assistant", page_icon="🤖", layout="wide")
-st.title("🤖 RBG.AI Multimodal Assistant")
-st.caption("Ask about RBG.AI team members, qualifications, leadership, and products.")
+CAREER_TRIGGERS = (
+    "apply", "job", "jobs", "career", "careers", "resume", "cv",
+    "hiring", "vacancy", "vacancies", "opening", "openings", "offer",
+    "offers", "position", "positions", "recruit", "recruitment", "internship",
+)
 
-with st.sidebar:
-    st.header("Controls")
-    if st.button("Clear Conversation", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
+st.set_page_config(
+    page_title="RBG.AI Assistant",
+    page_icon="🤖",
+    layout="centered",
+    initial_sidebar_state="collapsed",
+)
+
+# Hide Streamlit sidebar completely for a single conversational interface
+st.markdown(
+    """
+    <style>
+        [data-testid="stSidebar"], [data-testid="collapsedControl"] {
+            display: none !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "show_application_form" not in st.session_state:
+    st.session_state.show_application_form = False
+
+jobs_list = load_jobs()
 
 
 @st.cache_resource
@@ -78,7 +103,6 @@ def load_rag_chain():
                 for kw in keywords:
                     if kw in content_lower:
                         score += 2.0
-                    # Prefix match handles slight spelling variations (e.g., paramesh / parameshwaran)
                     if person_name and any(
                         part.startswith(kw[:6]) or kw.startswith(part[:6])
                         for part in person_name.split()
@@ -105,7 +129,7 @@ def load_rag_chain():
     llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0.0)
 
     system_prompt = (
-        "You are an official, accurate assistant for RBG.AI. "
+        "You are the official AI assistant for RBG.AI. "
         "Answer the user's question strictly using ONLY the provided context from the RBG.AI website. "
         "When asked about a team member or person, clearly state their full Name, Role/Designation, "
         "and Qualification/Bio details from the context. "
@@ -139,7 +163,7 @@ def load_rag_chain():
 def extract_relevant_images(
     query: str, docs: list[Document], max_images: int = 4
 ) -> list[dict[str, str]]:
-    """Extract matched team portraits or relevant page visuals."""
+    """Extract matched team portraits or relevant page visuals from retrieved documents."""
     keywords = [
         word.lower()
         for word in re.findall(r"\w+", query)
@@ -191,7 +215,7 @@ def extract_relevant_images(
 
 
 def render_images(images: list[dict[str, str]]) -> None:
-    """Display retrieved portraits or visuals in a clean gallery."""
+    """Display retrieved portraits or visuals in a clean horizontal layout."""
     if not images:
         return
     columns = st.columns(min(len(images), 4))
@@ -204,10 +228,141 @@ def render_images(images: list[dict[str, str]]) -> None:
                 continue
 
 
+def format_open_roles_message(jobs: list[dict]) -> str:
+    """Format all available job openings into a clear conversational response."""
+    lines = ["Here are the current career opportunities available at **RBG.AI**:\n"]
+    for idx, job in enumerate(jobs, start=1):
+        skills = ", ".join(job["required_skills"][:5])
+        lines.append(
+            f"{idx}. **{job['title']}** ({job['department']} | Experience: {job['experience']})\n"
+            f"   - *Key Skills:* {skills}\n"
+            f"   - *Overview:* {job['description']}"
+        )
+    lines.append(
+        "\nPlease select your preferred role below, enter your **Full Name** and **Email Address**, "
+        "and upload your **PDF resume** to submit your application."
+    )
+    return "\n".join(lines)
+
+
+def render_inline_application_form() -> None:
+    """Render an inline application card inside the chat stream without revealing internal ATS scores."""
+    with st.chat_message("assistant"):
+        with st.container(border=True):
+            st.markdown("#### Submit Your Application")
+
+            job_labels = [f"{j['title']} ({j['department']} — {j['experience']})" for j in jobs_list]
+            selected_label = st.selectbox("Select Position *", job_labels, key="selected_job_role")
+            selected_job = jobs_list[job_labels.index(selected_label)]
+
+            with st.expander("View Role Requirements", expanded=False):
+                st.markdown(f"**Required Skills:** {', '.join(selected_job['required_skills'])}")
+                st.write(selected_job["description"])
+
+            with st.form("inline_career_application_form", clear_on_submit=False):
+                col1, col2 = st.columns(2)
+                with col1:
+                    candidate_name = st.text_input("Full Name *", placeholder="Enter your full name")
+                with col2:
+                    candidate_email = st.text_input("Email Address *", placeholder="Enter your email address")
+
+                uploaded_pdf = st.file_uploader(
+                    "Upload Resume (PDF only) *",
+                    type=["pdf"],
+                    help="Only PDF resumes are accepted.",
+                )
+
+                submitted = st.form_submit_button("Submit Application", type="primary", use_container_width=True)
+
+            if submitted:
+                clean_name = candidate_name.strip()
+                clean_email = candidate_email.strip()
+                email_valid = bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", clean_email))
+
+                if not clean_name:
+                    st.error("Please enter your full name.")
+                    return
+                if not email_valid:
+                    st.error("Please enter a valid email address.")
+                    return
+                if uploaded_pdf is None or not uploaded_pdf.name.lower().endswith(".pdf"):
+                    st.error("Please upload your resume in PDF format.")
+                    return
+
+                with st.spinner("Reviewing your application..."):
+                    resume_text = extract_text_from_pdf(uploaded_pdf.read())
+                    if len(resume_text) < 80:
+                        st.error("Unable to read text from the uploaded PDF. Please upload a text-based PDF resume.")
+                        return
+
+                    screening_result = evaluate_resume_ats(resume_text, selected_job)
+                    is_shortlisted = screening_result["is_shortlisted"]
+
+                if is_shortlisted:
+                    with st.spinner("Finalizing your interview schedule..."):
+                        try:
+                            meeting_info = schedule_and_notify_candidate(
+                                candidate_name=clean_name,
+                                candidate_email=clean_email,
+                                job_title=selected_job["title"],
+                            )
+                            outcome_message = (
+                                f"Congratulations, **{clean_name}**! You have passed our initial screening "
+                                f"for the **{selected_job['title']}** position at **RBG.AI**, and your technical "
+                                f"interview has been scheduled.\n\n"
+                                f"- **Scheduled Time:** {meeting_info['scheduled_time']}\n"
+                                f"- **Google Meet Link:** {meeting_info['meet_link']}\n\n"
+                                f"A calendar invitation and confirmation email have been sent to **{clean_email}**."
+                            )
+                        except Exception:
+                            outcome_message = (
+                                f"Congratulations, **{clean_name}**! You have passed our initial screening "
+                                f"for the **{selected_job['title']}** position at **RBG.AI**. "
+                                f"Our recruitment team will follow up shortly at **{clean_email}** with your "
+                                f"Google Meet interview schedule."
+                            )
+                else:
+                    try:
+                        send_rejection_feedback_email(
+                            candidate_name=clean_name,
+                            candidate_email=clean_email,
+                            job_title=selected_job["title"],
+                        )
+                    except Exception:
+                        pass
+
+                    outcome_message = (
+                        f"Thank you for applying for the **{selected_job['title']}** position at **RBG.AI**, "
+                        f"**{clean_name}**. After reviewing your profile during our initial screening, "
+                        f"we regret to inform you that your application was not selected to proceed to the "
+                        f"interview stage. An update has also been sent to **{clean_email}**."
+                    )
+
+                st.session_state.show_application_form = False
+                st.session_state.messages.append({"role": "assistant", "content": outcome_message})
+                st.rerun()
+
+
+# -------------------- MAIN CONVERSATIONAL INTERFACE --------------------
+header_col, action_col = st.columns([5, 1])
+with header_col:
+    st.title("RBG.AI Assistant")
+    st.caption("Ask about RBG.AI products, research, leadership, or career opportunities.")
+with action_col:
+    st.write("")
+    if st.session_state.messages and st.button("New Chat", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.show_application_form = False
+        st.rerun()
+
 rag_chain = load_rag_chain()
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+if not st.session_state.messages:
+    with st.chat_message("assistant"):
+        st.markdown(
+            "Welcome to **RBG.AI**. How can I assist you today? You can ask about our AI solutions, "
+            "research, leadership team, or current job openings."
+        )
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
@@ -215,13 +370,22 @@ for message in st.session_state.messages:
         if message.get("images"):
             render_images(message["images"])
 
-if user_query := st.chat_input("Ask about any RBG.AI team member, role, or product..."):
+if st.session_state.show_application_form:
+    render_inline_application_form()
+
+if user_query := st.chat_input("Ask about RBG.AI or inquire about open job roles..."):
     st.session_state.messages.append({"role": "user", "content": user_query})
     with st.chat_message("user"):
         st.markdown(user_query)
 
+    if any(word in user_query.lower() for word in CAREER_TRIGGERS):
+        roles_reply = format_open_roles_message(jobs_list)
+        st.session_state.show_application_form = True
+        st.session_state.messages.append({"role": "assistant", "content": roles_reply})
+        st.rerun()
+
     with st.chat_message("assistant"):
-        with st.spinner("Searching RBG.AI profiles & knowledge base..."):
+        with st.spinner("Searching RBG.AI knowledge base..."):
             result = rag_chain.invoke(user_query)
             answer = result["answer"]
 
