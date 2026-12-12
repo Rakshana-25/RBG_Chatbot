@@ -18,6 +18,25 @@ from scheduler import schedule_and_notify_candidate, send_rejection_feedback_ema
 
 load_dotenv()
 
+st.set_page_config(
+    page_title="RBG.AI Assistant",
+    page_icon="🤖",
+    layout="centered",
+    initial_sidebar_state="collapsed",
+)
+
+# Hide Streamlit sidebar completely for a single conversational interface
+st.markdown(
+    """
+    <style>
+        [data-testid="stSidebar"], [data-testid="collapsedControl"] {
+            display: none !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 if not os.getenv("GOOGLE_API_KEY"):
     st.error("GOOGLE_API_KEY not found. Please configure it in your .env file.")
     st.stop()
@@ -36,25 +55,6 @@ CAREER_TRIGGERS = (
     "apply", "job", "jobs", "career", "careers", "resume", "cv",
     "hiring", "vacancy", "vacancies", "opening", "openings", "offer",
     "offers", "position", "positions", "recruit", "recruitment", "internship",
-)
-
-st.set_page_config(
-    page_title="RBG.AI Assistant",
-    page_icon="🤖",
-    layout="centered",
-    initial_sidebar_state="collapsed",
-)
-
-# Hide Streamlit sidebar completely for a single conversational interface
-st.markdown(
-    """
-    <style>
-        [data-testid="stSidebar"], [data-testid="collapsedControl"] {
-            display: none !important;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
 )
 
 if "messages" not in st.session_state:
@@ -243,7 +243,7 @@ def format_open_roles_message(jobs: list[dict]) -> str:
 
 
 def render_inline_application_form() -> None:
-    """Render an inline application card inside the chat stream without revealing internal ATS scores."""
+    """Render a clean inline application card without exposing internal job requirements."""
     with st.chat_message("assistant"):
         with st.container(border=True):
             st.markdown("#### Submit Your Application")
@@ -251,10 +251,6 @@ def render_inline_application_form() -> None:
             job_labels = [f"{j['title']} ({j['department']} — {j['experience']})" for j in jobs_list]
             selected_label = st.selectbox("Select Position *", job_labels, key="selected_job_role")
             selected_job = jobs_list[job_labels.index(selected_label)]
-
-            with st.expander("View Role Requirements", expanded=False):
-                st.markdown(f"**Required Skills:** {', '.join(selected_job['required_skills'])}")
-                st.write(selected_job["description"])
 
             with st.form("inline_career_application_form", clear_on_submit=False):
                 col1, col2 = st.columns(2)
@@ -309,7 +305,7 @@ def render_inline_application_form() -> None:
                                 f"interview has been scheduled.\n\n"
                                 f"- **Scheduled Time:** {meeting_info['scheduled_time']}\n"
                                 f"- **Google Meet Link:** {meeting_info['meet_link']}\n\n"
-                                f"A calendar invitation and confirmation email have been sent to **{clean_email}**."
+                                f"A confirmation email has been sent to **{clean_email}**."
                             )
                         except Exception:
                             outcome_message = (
