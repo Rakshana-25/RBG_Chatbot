@@ -229,14 +229,11 @@ def render_images(images: list[dict[str, str]]) -> None:
 
 
 def format_open_roles_message(jobs: list[dict]) -> str:
-    """Format all available job openings into a clear conversational response."""
+    """Format available job openings concisely with role and experience details."""
     lines = ["Here are the current career opportunities available at **RBG.AI**:\n"]
     for idx, job in enumerate(jobs, start=1):
-        skills = ", ".join(job["required_skills"][:5])
         lines.append(
-            f"{idx}. **{job['title']}** ({job['department']} | Experience: {job['experience']})\n"
-            f"   - *Key Skills:* {skills}\n"
-            f"   - *Overview:* {job['description']}"
+            f"{idx}. **{job['title']}** ({job['department']} | Experience: {job['experience']})"
         )
     lines.append(
         "\nPlease select your preferred role below, enter your **Full Name** and **Email Address**, "
